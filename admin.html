@@ -111,16 +111,6 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Categoría</label>
-                        <select id="categoria" required>
-                            <option value="Hombre">Hombre</option>
-                            <option value="Mujer">Mujer</option>
-                            <option value="Unisex">Unisex</option>
-                            <option value="Árabes">Árabes</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
                         <label>Precio (en pesos, sin puntos ni signo $)</label>
                         <input type="number" id="precio" placeholder="Ej: 85000" required>
                     </div>
@@ -216,7 +206,7 @@
                     <img src="${p.imagen}" alt="${p.nombre}">
                     <div class="item-meta">
                         <h3>${p.nombre}</h3>
-                        <span>${p.marca} • ${p.categoria}</span>
+                        <span>${p.marca}</span>
                         <div class="item-price">$${Number(p.precio).toLocaleString('es-AR')}</div>
                     </div>
                     <div class="actions">
@@ -267,7 +257,7 @@
                 const payload = {
                     nombre: document.getElementById('nombre').value.trim(),
                     marca: document.getElementById('marca').value.trim(),
-                    categoria: document.getElementById('categoria').value,
+                    categoria: 'General',
                     precio: Number(document.getElementById('precio').value),
                     notas: document.getElementById('notas').value.trim(),
                     imagen: imageUrl
@@ -299,7 +289,6 @@
             document.getElementById('edit-id').value = p.id;
             document.getElementById('nombre').value = p.nombre;
             document.getElementById('marca').value = p.marca;
-            document.getElementById('categoria').value = p.categoria;
             document.getElementById('precio').value = p.precio;
             document.getElementById('notas').value = p.notas;
             document.getElementById('current-image-url').value = p.imagen;
