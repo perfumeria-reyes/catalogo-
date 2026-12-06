@@ -161,7 +161,6 @@
 
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         let productsCache = [];
-        let stockMap = JSON.parse(localStorage.getItem('reyes_stock_map')) || {};
 
         if (sessionStorage.getItem('reyes_auth') === 'true') {
             showPanel();
@@ -188,10 +187,7 @@
         }
 
         function getAvailability(p) {
-            if (p.disponibilidad === 'Sin stock' || p.disponibilidad === 'Stock') {
-                return p.disponibilidad;
-            }
-            return stockMap[String(p.id)] === 'Sin stock' ? 'Sin stock' : 'Stock';
+            return p.disponibilidad === 'Sin stock' ? 'Sin stock' : 'Stock';
         }
 
         function previewImage(event) {
@@ -286,33 +282,18 @@
                     nombre: document.getElementById('nombre').value.trim(),
                     marca: document.getElementById('marca').value.trim(),
                     categoria: 'General',
+                    disponibilidad: availValue,
                     precio: Number(document.getElementById('precio').value),
                     notas: document.getElementById('notas').value.trim(),
                     imagen: imageUrl
                 };
 
-                let savedId = editId;
-
                 if (editId) {
-                    const resWithAvail = await db.from('perfumes').update({ ...payload, disponibilidad: availValue }).eq('id', editId);
-                    if (resWithAvail.error) {
-                        const resBasic = await db.from('perfumes').update(payload).eq('id', editId);
-                        if (resBasic.error) throw resBasic.error;
-                    }
+                    const { error } = await db.from('perfumes').update(payload).eq('id', editId);
+                    if (error) throw error;
                 } else {
-                    const resWithAvail = await db.from('perfumes').insert([{ ...payload, disponibilidad: availValue }]).select();
-                    if (resWithAvail.error) {
-                        const resBasic = await db.from('perfumes').insert([payload]).select();
-                        if (resBasic.error) throw resBasic.error;
-                        if (resBasic.data && resBasic.data[0]) savedId = resBasic.data[0].id;
-                    } else if (resWithAvail.data && resWithAvail.data[0]) {
-                        savedId = resWithAvail.data[0].id;
-                    }
-                }
-
-                if (savedId) {
-                    stockMap[String(savedId)] = availValue;
-                    localStorage.setItem('reyes_stock_map', JSON.stringify(stockMap));
+                    const { error } = await db.from('perfumes').insert([payload]);
+                    if (error) throw error;
                 }
 
                 resetForm();
@@ -362,8 +343,6 @@
                 alert('Error al eliminar: ' + error.message);
                 return;
             }
-            delete stockMap[String(id)];
-            localStorage.setItem('reyes_stock_map', JSON.stringify(stockMap));
             fetchAdminProducts();
         }
     </script>
