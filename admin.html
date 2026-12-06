@@ -42,6 +42,16 @@
         input:focus, select:focus, textarea:focus { border-color: var(--gold); }
         textarea { resize: vertical; min-height: 75px; }
 
+        .check-row {
+            display: flex; align-items: center; gap: 0.6rem;
+            background: var(--elevated); border: 1px solid var(--border);
+            padding: 0.7rem 0.85rem; border-radius: 8px; cursor: pointer;
+        }
+        .check-row input[type="checkbox"] {
+            width: 18px; height: 18px; accent-color: var(--gold); cursor: pointer;
+        }
+        .check-row span { font-size: 0.9rem; color: var(--text); font-weight: 500; }
+
         .preview-box {
             margin-top: 0.6rem; width: 100%; height: 150px; border-radius: 8px;
             border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center;
@@ -65,12 +75,14 @@
         .item-meta { flex-grow: 1; }
         .item-meta h3 { font-size: 1rem; }
         .item-meta span { font-size: 0.8rem; color: var(--muted); display: block; }
+        .badges-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 4px; }
         .status-tag {
             display: inline-block !important; font-size: 0.72rem !important; font-weight: 700 !important;
-            padding: 0.15rem 0.5rem; border-radius: 99px; margin-top: 4px; width: fit-content;
+            padding: 0.15rem 0.5rem; border-radius: 99px; width: fit-content;
         }
         .tag-stock { background: rgba(34, 197, 94, 0.15); color: #4ade80 !important; border: 1px solid rgba(34, 197, 94, 0.35); }
         .tag-nostock { background: rgba(239, 68, 68, 0.15); color: #f87171 !important; border: 1px solid rgba(239, 68, 68, 0.35); }
+        .tag-last { background: rgba(245, 158, 11, 0.16); color: #fbbf24 !important; border: 1px solid rgba(245, 158, 11, 0.4); }
         .item-price { color: var(--gold); font-weight: 700; font-size: 0.95rem; margin-top: 4px; }
         .actions { display: flex; gap: 0.5rem; }
         .btn-sm {
@@ -122,6 +134,13 @@
                             <option value="Stock">Stock</option>
                             <option value="Sin stock">Sin stock</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="check-row" for="ultimo-stock">
+                            <input type="checkbox" id="ultimo-stock">
+                            <span>Último stock</span>
+                        </label>
                     </div>
 
                     <div class="form-group">
@@ -190,6 +209,10 @@
             return p.disponibilidad === 'Sin stock' ? 'Sin stock' : 'Stock';
         }
 
+        function isLastStock(p) {
+            return Boolean(p.ultimo_stock);
+        }
+
         function previewImage(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -222,13 +245,17 @@
             list.innerHTML = productsCache.map(p => {
                 const avail = getAvailability(p);
                 const badgeClass = avail === 'Sin stock' ? 'tag-nostock' : 'tag-stock';
+                const lastBadge = isLastStock(p) ? `<span class="status-tag tag-last">Último stock</span>` : '';
                 return `
                     <div class="item-row">
                         <img src="${p.imagen}" alt="${p.nombre}">
                         <div class="item-meta">
                             <h3>${p.nombre}</h3>
                             <span>${p.marca}</span>
-                            <span class="status-tag ${badgeClass}">${avail}</span>
+                            <div class="badges-row">
+                                <span class="status-tag ${badgeClass}">${avail}</span>
+                                ${lastBadge}
+                            </div>
                             <div class="item-price">$${Number(p.precio).toLocaleString('es-AR')}</div>
                         </div>
                         <div class="actions">
@@ -264,6 +291,7 @@
             const fileInput = document.getElementById('foto-file');
             let imageUrl = document.getElementById('current-image-url').value;
             const availValue = document.getElementById('disponibilidad').value;
+            const lastStockValue = document.getElementById('ultimo-stock').checked;
 
             if (!editId && fileInput.files.length === 0) {
                 alert('Por favor selecciona una foto del perfume.');
@@ -283,6 +311,7 @@
                     marca: document.getElementById('marca').value.trim(),
                     categoria: 'General',
                     disponibilidad: availValue,
+                    ultimo_stock: lastStockValue,
                     precio: Number(document.getElementById('precio').value),
                     notas: document.getElementById('notas').value.trim(),
                     imagen: imageUrl
@@ -315,6 +344,7 @@
             document.getElementById('nombre').value = p.nombre;
             document.getElementById('marca').value = p.marca;
             document.getElementById('disponibilidad').value = getAvailability(p);
+            document.getElementById('ultimo-stock').checked = isLastStock(p);
             document.getElementById('precio').value = p.precio;
             document.getElementById('notas').value = p.notas;
             document.getElementById('current-image-url').value = p.imagen;
@@ -331,6 +361,7 @@
             document.getElementById('edit-id').value = '';
             document.getElementById('current-image-url').value = '';
             document.getElementById('disponibilidad').value = 'Stock';
+            document.getElementById('ultimo-stock').checked = false;
             document.getElementById('image-preview').innerHTML = 'Vista previa de la imagen';
             document.getElementById('save-btn').textContent = 'Guardar Perfume';
             document.getElementById('cancel-btn').style.display = 'none';
