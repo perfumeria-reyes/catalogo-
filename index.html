@@ -102,11 +102,19 @@
         .card:hover { transform: translateY(-4px); border-color: #443814; }
         .card-img-wrap { position: relative; height: 270px; background: #121212; cursor: pointer; }
         .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-        .card-cat {
+        .avail-badge {
             position: absolute; top: 12px; left: 12px;
-            background: rgba(5, 5, 5, 0.85); border: 1px solid var(--border);
-            color: var(--gold); font-size: 0.7rem; font-weight: 600;
-            padding: 0.25rem 0.65rem; border-radius: 99px; text-transform: uppercase;
+            font-size: 0.7rem; font-weight: 700;
+            padding: 0.28rem 0.7rem; border-radius: 99px; text-transform: uppercase;
+            backdrop-filter: blur(6px);
+        }
+        .avail-stock {
+            background: rgba(20, 83, 45, 0.88); color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.4);
+        }
+        .avail-nostock {
+            background: rgba(127, 29, 29, 0.9); color: #fca5a5;
+            border: 1px solid rgba(248, 113, 113, 0.45);
         }
         .card-body { padding: 1.35rem; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
         .card-brand { color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
@@ -120,6 +128,9 @@
             border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: 0.2s;
         }
         .add-btn:hover { background: var(--gold-hover); }
+        .add-btn:disabled {
+            background: #262626; color: #737373; cursor: not-allowed;
+        }
 
         /* MODAL DETALLE DEL PERFUME */
         .modal-backdrop {
@@ -142,7 +153,8 @@
         .modal-img { width: 100%; height: 100%; min-height: 300px; max-height: 440px; object-fit: cover; background: #121212; display: block; }
         .modal-info { padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
         .modal-brand { color: var(--gold); font-size: 0.78rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
-        .modal-title { font-family: 'Cinzel', serif; font-size: 1.45rem; margin: 0.3rem 0 0.75rem; }
+        .modal-avail { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 99px; text-transform: uppercase; margin-bottom: 0.5rem; width: fit-content; }
+        .modal-title { font-family: 'Cinzel', serif; font-size: 1.45rem; margin: 0.2rem 0 0.75rem; }
         .modal-notes { color: var(--text-muted); font-size: 0.92rem; line-height: 1.55; }
         .modal-bottom { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
         .modal-price { font-size: 1.4rem; font-weight: 700; color: var(--gold); }
@@ -320,6 +332,13 @@
 
         let allProducts = [];
         let cart = JSON.parse(localStorage.getItem('reyes_cart')) || [];
+        let stockMap = JSON.parse(localStorage.getItem('reyes_stock_map')) || {};
+
+        function isAvailable(p) {
+            if (p.disponibilidad === 'Sin stock') return false;
+            if (p.disponibilidad === 'Stock') return true;
+            return stockMap[String(p.id)] !== 'Sin stock';
+        }
 
         async function loadProducts() {
             const grid = document.getElementById('products-grid');
@@ -334,6 +353,11 @@
             }
 
             allProducts = data || [];
+            cart = cart.filter(item => {
+                const found = allProducts.find(p => p.id === item.id);
+                return found && isAvailable(found);
+            });
+            saveAndRenderCart();
             renderProducts();
         }
 
@@ -356,43 +380,57 @@
                 return;
             }
 
-            grid.innerHTML = filtered.map(p => `
-                <article class="card">
-                    <div class="card-img-wrap" onclick="openModal(${p.id})">
-                        <span class="card-cat">${p.categoria}</span>
-                        <img src="${p.imagen}" alt="${p.nombre}" loading="lazy">
-                    </div>
-                    <div class="card-body">
-                        <div>
-                            <div class="card-brand">${p.marca}</div>
-                            <h3 class="card-title" onclick="openModal(${p.id})">${p.nombre}</h3>
-                            <p class="card-notes">${p.notas}</p>
+            grid.innerHTML = filtered.map(p => {
+                const hasStock = isAvailable(p);
+                const badgeText = hasStock ? 'Stock' : 'Sin stock';
+                const badgeClass = hasStock ? 'avail-stock' : 'avail-nostock';
+                return `
+                    <article class="card">
+                        <div class="card-img-wrap" onclick="openModal(${p.id})">
+                            <span class="avail-badge ${badgeClass}">${badgeText}</span>
+                            <img src="${p.imagen}" alt="${p.nombre}" loading="lazy">
                         </div>
-                        <div class="card-footer">
-                            <span class="card-price">${formatPrice(p.precio)}</span>
-                            <button class="add-btn" onclick="addToCart(${p.id})">+ Agregar</button>
+                        <div class="card-body">
+                            <div>
+                                <div class="card-brand">${p.marca}</div>
+                                <h3 class="card-title" onclick="openModal(${p.id})">${p.nombre}</h3>
+                                <p class="card-notes">${p.notas}</p>
+                            </div>
+                            <div class="card-footer">
+                                <span class="card-price">${formatPrice(p.precio)}</span>
+                                <button class="add-btn" onclick="addToCart(${p.id})" ${hasStock ? '' : 'disabled'}>
+                                    ${hasStock ? '+ Agregar' : 'Sin stock'}
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                </article>
-            `).join('');
+                    </article>
+                `;
+            }).join('');
         }
 
         function openModal(id) {
             const p = allProducts.find(item => item.id === id);
             if (!p) return;
 
+            const hasStock = isAvailable(p);
+            const badgeText = hasStock ? 'Stock' : 'Sin stock';
+            const badgeClass = hasStock ? 'avail-stock' : 'avail-nostock';
+
             document.getElementById('modal-content').innerHTML = `
                 <button class="modal-close" onclick="closeModalDirect()">&times;</button>
                 <img src="${p.imagen}" alt="${p.nombre}" class="modal-img">
                 <div class="modal-info">
                     <div>
+                        <span class="modal-avail ${badgeClass}">${badgeText}</span>
                         <div class="modal-brand">${p.marca}</div>
                         <h2 class="modal-title">${p.nombre}</h2>
                         <p class="modal-notes">${p.notas}</p>
                     </div>
                     <div class="modal-bottom">
                         <span class="modal-price">${formatPrice(p.precio)}</span>
-                        <button class="add-btn" onclick="addToCart(${p.id}); closeModalDirect();">+ Agregar</button>
+                        <button class="add-btn" onclick="addToCart(${p.id}); closeModalDirect();" ${hasStock ? '' : 'disabled'}>
+                            ${hasStock ? '+ Agregar' : 'Sin stock'}
+                        </button>
                     </div>
                 </div>
             `;
@@ -414,6 +452,10 @@
         function addToCart(id) {
             const product = allProducts.find(p => p.id === id);
             if (!product) return;
+            if (!isAvailable(product)) {
+                showToast('Este perfume está sin stock');
+                return;
+            }
 
             const existing = cart.find(item => item.id === id);
             if (existing) {
