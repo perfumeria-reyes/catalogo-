@@ -65,7 +65,13 @@
         .item-meta { flex-grow: 1; }
         .item-meta h3 { font-size: 1rem; }
         .item-meta span { font-size: 0.8rem; color: var(--muted); display: block; }
-        .item-price { color: var(--gold); font-weight: 700; font-size: 0.95rem; margin-top: 2px; }
+        .status-tag {
+            display: inline-block !important; font-size: 0.72rem !important; font-weight: 700 !important;
+            padding: 0.15rem 0.5rem; border-radius: 99px; margin-top: 4px; width: fit-content;
+        }
+        .tag-stock { background: rgba(34, 197, 94, 0.15); color: #4ade80 !important; border: 1px solid rgba(34, 197, 94, 0.35); }
+        .tag-nostock { background: rgba(239, 68, 68, 0.15); color: #f87171 !important; border: 1px solid rgba(239, 68, 68, 0.35); }
+        .item-price { color: var(--gold); font-weight: 700; font-size: 0.95rem; margin-top: 4px; }
         .actions { display: flex; gap: 0.5rem; }
         .btn-sm {
             padding: 0.45rem 0.75rem; border-radius: 6px; border: none; font-size: 0.8rem; font-weight: 600; cursor: pointer;
@@ -111,6 +117,14 @@
                     </div>
 
                     <div class="form-group">
+                        <label>Disponibilidad</label>
+                        <select id="disponibilidad" required>
+                            <option value="Stock">Stock</option>
+                            <option value="Sin stock">Sin stock</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label>Precio (en pesos, sin puntos ni signo $)</label>
                         <input type="number" id="precio" placeholder="Ej: 85000" required>
                     </div>
@@ -147,6 +161,7 @@
 
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         let productsCache = [];
+        let stockMap = JSON.parse(localStorage.getItem('reyes_stock_map')) || {};
 
         if (sessionStorage.getItem('reyes_auth') === 'true') {
             showPanel();
@@ -170,6 +185,13 @@
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('admin-panel').style.display = 'block';
             fetchAdminProducts();
+        }
+
+        function getAvailability(p) {
+            if (p.disponibilidad === 'Sin stock' || p.disponibilidad === 'Stock') {
+                return p.disponibilidad;
+            }
+            return stockMap[String(p.id)] === 'Sin stock' ? 'Sin stock' : 'Stock';
         }
 
         function previewImage(event) {
@@ -201,20 +223,25 @@
                 return;
             }
 
-            list.innerHTML = productsCache.map(p => `
-                <div class="item-row">
-                    <img src="${p.imagen}" alt="${p.nombre}">
-                    <div class="item-meta">
-                        <h3>${p.nombre}</h3>
-                        <span>${p.marca}</span>
-                        <div class="item-price">$${Number(p.precio).toLocaleString('es-AR')}</div>
+            list.innerHTML = productsCache.map(p => {
+                const avail = getAvailability(p);
+                const badgeClass = avail === 'Sin stock' ? 'tag-nostock' : 'tag-stock';
+                return `
+                    <div class="item-row">
+                        <img src="${p.imagen}" alt="${p.nombre}">
+                        <div class="item-meta">
+                            <h3>${p.nombre}</h3>
+                            <span>${p.marca}</span>
+                            <span class="status-tag ${badgeClass}">${avail}</span>
+                            <div class="item-price">$${Number(p.precio).toLocaleString('es-AR')}</div>
+                        </div>
+                        <div class="actions">
+                            <button class="btn-sm btn-edit" onclick="startEdit(${p.id})">Editar</button>
+                            <button class="btn-sm btn-del" onclick="deleteProduct(${p.id})">Eliminar</button>
+                        </div>
                     </div>
-                    <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="startEdit(${p.id})">Editar</button>
-                        <button class="btn-sm btn-del" onclick="deleteProduct(${p.id})">Eliminar</button>
-                    </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         async function uploadImageToSupabase(file) {
@@ -240,6 +267,7 @@
             const editId = document.getElementById('edit-id').value;
             const fileInput = document.getElementById('foto-file');
             let imageUrl = document.getElementById('current-image-url').value;
+            const availValue = document.getElementById('disponibilidad').value;
 
             if (!editId && fileInput.files.length === 0) {
                 alert('Por favor selecciona una foto del perfume.');
@@ -263,12 +291,28 @@
                     imagen: imageUrl
                 };
 
+                let savedId = editId;
+
                 if (editId) {
-                    const { error } = await db.from('perfumes').update(payload).eq('id', editId);
-                    if (error) throw error;
+                    const resWithAvail = await db.from('perfumes').update({ ...payload, disponibilidad: availValue }).eq('id', editId);
+                    if (resWithAvail.error) {
+                        const resBasic = await db.from('perfumes').update(payload).eq('id', editId);
+                        if (resBasic.error) throw resBasic.error;
+                    }
                 } else {
-                    const { error } = await db.from('perfumes').insert([payload]);
-                    if (error) throw error;
+                    const resWithAvail = await db.from('perfumes').insert([{ ...payload, disponibilidad: availValue }]).select();
+                    if (resWithAvail.error) {
+                        const resBasic = await db.from('perfumes').insert([payload]).select();
+                        if (resBasic.error) throw resBasic.error;
+                        if (resBasic.data && resBasic.data[0]) savedId = resBasic.data[0].id;
+                    } else if (resWithAvail.data && resWithAvail.data[0]) {
+                        savedId = resWithAvail.data[0].id;
+                    }
+                }
+
+                if (savedId) {
+                    stockMap[String(savedId)] = availValue;
+                    localStorage.setItem('reyes_stock_map', JSON.stringify(stockMap));
                 }
 
                 resetForm();
@@ -289,6 +333,7 @@
             document.getElementById('edit-id').value = p.id;
             document.getElementById('nombre').value = p.nombre;
             document.getElementById('marca').value = p.marca;
+            document.getElementById('disponibilidad').value = getAvailability(p);
             document.getElementById('precio').value = p.precio;
             document.getElementById('notas').value = p.notas;
             document.getElementById('current-image-url').value = p.imagen;
@@ -304,6 +349,7 @@
             document.getElementById('form-title').textContent = 'Agregar Nuevo Perfume';
             document.getElementById('edit-id').value = '';
             document.getElementById('current-image-url').value = '';
+            document.getElementById('disponibilidad').value = 'Stock';
             document.getElementById('image-preview').innerHTML = 'Vista previa de la imagen';
             document.getElementById('save-btn').textContent = 'Guardar Perfume';
             document.getElementById('cancel-btn').style.display = 'none';
@@ -316,6 +362,8 @@
                 alert('Error al eliminar: ' + error.message);
                 return;
             }
+            delete stockMap[String(id)];
+            localStorage.setItem('reyes_stock_map', JSON.stringify(stockMap));
             fetchAdminProducts();
         }
     </script>
