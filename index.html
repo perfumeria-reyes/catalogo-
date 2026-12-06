@@ -100,7 +100,7 @@
             overflow: hidden; display: flex; flex-direction: column; transition: transform 0.25s, border-color 0.25s;
         }
         .card:hover { transform: translateY(-4px); border-color: #443814; }
-        .card-img-wrap { position: relative; height: 270px; background: #121212; }
+        .card-img-wrap { position: relative; height: 270px; background: #121212; cursor: pointer; }
         .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
         .card-cat {
             position: absolute; top: 12px; left: 12px;
@@ -110,7 +110,8 @@
         }
         .card-body { padding: 1.35rem; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
         .card-brand { color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
-        .card-title { font-size: 1.2rem; margin: 0.25rem 0 0.5rem; font-weight: 600; }
+        .card-title { font-size: 1.2rem; margin: 0.25rem 0 0.5rem; font-weight: 600; cursor: pointer; }
+        .card-title:hover { color: var(--gold); }
         .card-notes { color: var(--text-muted); font-size: 0.85rem; line-height: 1.45; margin-bottom: 1.25rem; }
         .card-footer { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
         .card-price { font-size: 1.25rem; font-weight: 700; color: var(--text-main); }
@@ -119,6 +120,32 @@
             border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: 0.2s;
         }
         .add-btn:hover { background: var(--gold-hover); }
+
+        /* MODAL DETALLE DEL PERFUME */
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); z-index: 65;
+            display: none; align-items: center; justify-content: center; padding: 1rem;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+            max-width: 680px; width: 100%; overflow: hidden; display: grid;
+            grid-template-columns: 1fr 1fr; position: relative;
+        }
+        .modal-close {
+            position: absolute; top: 12px; right: 14px; z-index: 2;
+            background: rgba(5, 5, 5, 0.85); border: 1px solid var(--border); color: #fff;
+            width: 34px; height: 34px; border-radius: 99px; font-size: 1.25rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .modal-close:hover { border-color: var(--gold); color: var(--gold); }
+        .modal-img { width: 100%; height: 100%; min-height: 300px; max-height: 440px; object-fit: cover; background: #121212; display: block; }
+        .modal-info { padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+        .modal-brand { color: var(--gold); font-size: 0.78rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+        .modal-title { font-family: 'Cinzel', serif; font-size: 1.45rem; margin: 0.3rem 0 0.75rem; }
+        .modal-notes { color: var(--text-muted); font-size: 0.92rem; line-height: 1.55; }
+        .modal-bottom { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .modal-price { font-size: 1.4rem; font-weight: 700; color: var(--gold); }
 
         .overlay {
             position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); z-index: 50;
@@ -188,6 +215,8 @@
             .hero { padding: 2rem 1rem 1.5rem; }
             .hero h1 { font-size: 1.65rem; }
             .search-input { width: 100%; }
+            .modal-box { grid-template-columns: 1fr; max-height: 90vh; overflow-y: auto; }
+            .modal-img { min-height: 220px; max-height: 260px; }
         }
     </style>
 </head>
@@ -227,6 +256,11 @@
             <div class="status-msg">Cargando catálogo de Perfumería Reyes...</div>
         </div>
     </main>
+
+    <!-- MODAL DETALLE -->
+    <div class="modal-backdrop" id="product-modal" onclick="closeModal(event)">
+        <div class="modal-box" id="modal-content"></div>
+    </div>
 
     <footer>
         © 2026 Perfumería Reyes • Todos los derechos reservados
@@ -300,14 +334,14 @@
 
             grid.innerHTML = filtered.map(p => `
                 <article class="card">
-                    <div class="card-img-wrap">
+                    <div class="card-img-wrap" onclick="openModal(${p.id})">
                         <span class="card-cat">${p.categoria}</span>
                         <img src="${p.imagen}" alt="${p.nombre}" loading="lazy">
                     </div>
                     <div class="card-body">
                         <div>
                             <div class="card-brand">${p.marca}</div>
-                            <h3 class="card-title">${p.nombre}</h3>
+                            <h3 class="card-title" onclick="openModal(${p.id})">${p.nombre}</h3>
                             <p class="card-notes">${p.notas}</p>
                         </div>
                         <div class="card-footer">
@@ -317,6 +351,38 @@
                     </div>
                 </article>
             `).join('');
+        }
+
+        function openModal(id) {
+            const p = allProducts.find(item => item.id === id);
+            if (!p) return;
+
+            document.getElementById('modal-content').innerHTML = `
+                <button class="modal-close" onclick="closeModalDirect()">&times;</button>
+                <img src="${p.imagen}" alt="${p.nombre}" class="modal-img">
+                <div class="modal-info">
+                    <div>
+                        <div class="modal-brand">${p.marca}</div>
+                        <h2 class="modal-title">${p.nombre}</h2>
+                        <p class="modal-notes">${p.notas}</p>
+                    </div>
+                    <div class="modal-bottom">
+                        <span class="modal-price">${formatPrice(p.precio)}</span>
+                        <button class="add-btn" onclick="addToCart(${p.id}); closeModalDirect();">+ Agregar</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('product-modal').classList.add('open');
+        }
+
+        function closeModalDirect() {
+            document.getElementById('product-modal').classList.remove('open');
+        }
+
+        function closeModal(e) {
+            if (e.target.id === 'product-modal') {
+                closeModalDirect();
+            }
         }
 
         document.getElementById('search-input').addEventListener('input', renderProducts);
