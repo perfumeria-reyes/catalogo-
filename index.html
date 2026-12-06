@@ -102,11 +102,14 @@
         .card:hover { transform: translateY(-4px); border-color: #443814; }
         .card-img-wrap { position: relative; height: 270px; background: #121212; cursor: pointer; }
         .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-        .avail-badge {
+        .badges-overlay {
             position: absolute; top: 12px; left: 12px;
+            display: flex; flex-direction: column; gap: 0.35rem;
+        }
+        .avail-badge {
             font-size: 0.7rem; font-weight: 700;
             padding: 0.28rem 0.7rem; border-radius: 99px; text-transform: uppercase;
-            backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px); width: fit-content;
         }
         .avail-stock {
             background: rgba(20, 83, 45, 0.88); color: #4ade80;
@@ -115,6 +118,10 @@
         .avail-nostock {
             background: rgba(127, 29, 29, 0.9); color: #fca5a5;
             border: 1px solid rgba(248, 113, 113, 0.45);
+        }
+        .avail-last {
+            background: rgba(120, 53, 15, 0.92); color: #fde68a;
+            border: 1px solid rgba(251, 191, 36, 0.5);
         }
         .card-body { padding: 1.35rem; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
         .card-brand { color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
@@ -153,7 +160,8 @@
         .modal-img { width: 100%; height: 100%; min-height: 300px; max-height: 440px; object-fit: cover; background: #121212; display: block; }
         .modal-info { padding: 1.75rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
         .modal-brand { color: var(--gold); font-size: 0.78rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
-        .modal-avail { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 99px; text-transform: uppercase; margin-bottom: 0.5rem; width: fit-content; }
+        .modal-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+        .modal-avail { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.22rem 0.65rem; border-radius: 99px; text-transform: uppercase; width: fit-content; }
         .modal-title { font-family: 'Cinzel', serif; font-size: 1.45rem; margin: 0.2rem 0 0.75rem; }
         .modal-notes { color: var(--text-muted); font-size: 0.92rem; line-height: 1.55; }
         .modal-bottom { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -337,6 +345,10 @@
             return p.disponibilidad !== 'Sin stock';
         }
 
+        function isLastStock(p) {
+            return Boolean(p.ultimo_stock);
+        }
+
         async function loadProducts() {
             const grid = document.getElementById('products-grid');
             const { data, error } = await db
@@ -381,10 +393,14 @@
                 const hasStock = isAvailable(p);
                 const badgeText = hasStock ? 'Stock' : 'Sin stock';
                 const badgeClass = hasStock ? 'avail-stock' : 'avail-nostock';
+                const lastBadge = isLastStock(p) ? `<span class="avail-badge avail-last">Último stock</span>` : '';
                 return `
                     <article class="card">
                         <div class="card-img-wrap" onclick="openModal(${p.id})">
-                            <span class="avail-badge ${badgeClass}">${badgeText}</span>
+                            <div class="badges-overlay">
+                                <span class="avail-badge ${badgeClass}">${badgeText}</span>
+                                ${lastBadge}
+                            </div>
                             <img src="${p.imagen}" alt="${p.nombre}" loading="lazy">
                         </div>
                         <div class="card-body">
@@ -412,13 +428,17 @@
             const hasStock = isAvailable(p);
             const badgeText = hasStock ? 'Stock' : 'Sin stock';
             const badgeClass = hasStock ? 'avail-stock' : 'avail-nostock';
+            const lastBadge = isLastStock(p) ? `<span class="modal-avail avail-last">Último stock</span>` : '';
 
             document.getElementById('modal-content').innerHTML = `
                 <button class="modal-close" onclick="closeModalDirect()">&times;</button>
                 <img src="${p.imagen}" alt="${p.nombre}" class="modal-img">
                 <div class="modal-info">
                     <div>
-                        <span class="modal-avail ${badgeClass}">${badgeText}</span>
+                        <div class="modal-badges">
+                            <span class="modal-avail ${badgeClass}">${badgeText}</span>
+                            ${lastBadge}
+                        </div>
                         <div class="modal-brand">${p.marca}</div>
                         <h2 class="modal-title">${p.nombre}</h2>
                         <p class="modal-notes">${p.notas}</p>
