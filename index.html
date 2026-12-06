@@ -332,12 +332,9 @@
 
         let allProducts = [];
         let cart = JSON.parse(localStorage.getItem('reyes_cart')) || [];
-        let stockMap = JSON.parse(localStorage.getItem('reyes_stock_map')) || {};
 
         function isAvailable(p) {
-            if (p.disponibilidad === 'Sin stock') return false;
-            if (p.disponibilidad === 'Stock') return true;
-            return stockMap[String(p.id)] !== 'Sin stock';
+            return p.disponibilidad !== 'Sin stock';
         }
 
         async function loadProducts() {
