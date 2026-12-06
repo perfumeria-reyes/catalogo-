@@ -15,11 +15,12 @@
         body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; }
 
         .login-box {
-            max-width: 380px; margin: 12vh auto; background: var(--card);
+            max-width: 390px; margin: 12vh auto; background: var(--card);
             border: 1px solid var(--border); padding: 2rem; border-radius: 14px; text-align: center;
         }
         .login-box h1 { font-family: 'Cinzel', serif; color: var(--gold); margin-bottom: 0.5rem; }
         .login-box p { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+        .login-error { color: #f87171; font-size: 0.85rem; margin-top: 0.75rem; display: none; }
 
         .wrapper { max-width: 1050px; margin: 0 auto; display: none; }
         .top-bar {
@@ -27,13 +28,16 @@
             border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 2rem;
         }
         .top-bar h1 { font-family: 'Cinzel', serif; color: var(--gold); font-size: 1.5rem; }
-        .link-store { color: var(--gold); text-decoration: none; font-size: 0.9rem; border: 1px solid var(--gold); padding: 0.45rem 0.9rem; border-radius: 8px; }
+        .top-actions { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+        .user-pill { font-size: 0.8rem; color: var(--muted); background: var(--elevated); padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid var(--border); }
+        .link-store { color: var(--gold); text-decoration: none; font-size: 0.85rem; border: 1px solid var(--gold); padding: 0.45rem 0.85rem; border-radius: 8px; }
+        .btn-logout { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.45rem 0.85rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 
         .layout { display: grid; grid-template-columns: 380px 1fr; gap: 2rem; align-items: start; }
         .panel-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
         .panel-card h2 { font-size: 1.15rem; margin-bottom: 1.2rem; color: var(--gold); }
 
-        .form-group { margin-bottom: 1rem; }
+        .form-group { margin-bottom: 1rem; text-align: left; }
         label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.35rem; }
         input, select, textarea {
             width: 100%; background: var(--elevated); border: 1px solid var(--border);
@@ -98,17 +102,29 @@
 
     <div class="login-box" id="login-screen">
         <h1>♛ Perfumería Reyes</h1>
-        <p>Panel de Administración</p>
-        <div class="form-group">
-            <input type="password" id="pass-input" placeholder="Contraseña de administrador">
-        </div>
-        <button class="btn" onclick="checkLogin()">Ingresar</button>
+        <p>Acceso exclusivo administradores</p>
+        <form id="login-form">
+            <div class="form-group">
+                <label>Correo electrónico</label>
+                <input type="email" id="email-input" placeholder="tu@correo.com" required>
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="pass-input" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn" id="login-btn">Ingresar</button>
+            <div class="login-error" id="login-error"></div>
+        </form>
     </div>
 
     <div class="wrapper" id="admin-panel">
         <div class="top-bar">
             <h1>♛ Gestor de Catálogo</h1>
-            <a href="index.html" class="link-store">← Volver a la Tienda</a>
+            <div class="top-actions">
+                <span class="user-pill" id="user-email-label"></span>
+                <a href="index.html" class="link-store">← Ver Tienda</a>
+                <button type="button" class="btn-logout" onclick="logoutAdmin()">Cerrar sesión</button>
+            </div>
         </div>
 
         <div class="layout">
@@ -176,33 +192,69 @@
     <script>
         const SUPABASE_URL = 'https://pmwimttdgdifqxgjdxan.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable__0bVPhPEVqYDrA6Jee0GdQ_yPTMVL_3';
-        const ADMIN_PASS = 'reyes2026';
 
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         let productsCache = [];
 
-        if (sessionStorage.getItem('reyes_auth') === 'true') {
-            showPanel();
-        }
-
-        function checkLogin() {
-            const val = document.getElementById('pass-input').value;
-            if (val === ADMIN_PASS) {
-                sessionStorage.setItem('reyes_auth', 'true');
-                showPanel();
+        async function initAuth() {
+            const { data: { session } } = await db.auth.getSession();
+            if (session && session.user) {
+                showPanel(session.user);
             } else {
-                alert('Contraseña incorrecta');
+                showLogin();
             }
+
+            db.auth.onAuthStateChange((_event, session) => {
+                if (session && session.user) {
+                    showPanel(session.user);
+                } else {
+                    showLogin();
+                }
+            });
         }
 
-        document.getElementById('pass-input').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') checkLogin();
-        });
+        function showLogin() {
+            document.getElementById('login-screen').style.display = 'block';
+            document.getElementById('admin-panel').style.display = 'none';
+        }
 
-        function showPanel() {
+        function showPanel(user) {
             document.getElementById('login-screen').style.display = 'none';
             document.getElementById('admin-panel').style.display = 'block';
+            document.getElementById('user-email-label').textContent = user.email;
             fetchAdminProducts();
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn');
+            const errBox = document.getElementById('login-error');
+            const email = document.getElementById('email-input').value.trim();
+            const password = document.getElementById('pass-input').value;
+
+            errBox.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Verificando...';
+
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+            btn.disabled = false;
+            btn.textContent = 'Ingresar';
+
+            if (error) {
+                errBox.textContent = 'Correo o contraseña incorrectos.';
+                errBox.style.display = 'block';
+                return;
+            }
+
+            if (data && data.user) {
+                showPanel(data.user);
+            }
+        });
+
+        async function logoutAdmin() {
+            await db.auth.signOut();
+            showLogin();
         }
 
         function getAvailability(p) {
@@ -376,6 +428,8 @@
             }
             fetchAdminProducts();
         }
+
+        initAuth();
     </script>
 </body>
 </html>
